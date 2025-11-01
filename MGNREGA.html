@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MGNREGA Dashboard - Andhra Pradesh</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                },
+            },
+            // FIX: Add 'safelist' for dynamically generated colors to work
+            safelist: [
+                'bg-blue-50', 'text-blue-600', 'text-blue-900', 'text-blue-700', 'border-blue-200',
+                'bg-green-50', 'text-green-600', 'text-green-900', 'text-green-700', 'border-green-200',
+                'bg-indigo-50', 'text-indigo-600', 'text-indigo-900', 'text-indigo-700', 'border-indigo-200',
+                'bg-purple-50', 'text-purple-600', 'text-purple-900', 'text-purple-700', 'border-purple-200',
+                'bg-emerald-50', 'text-emerald-600', 'text-emerald-900', 'text-emerald-700', 'border-emerald-200',
+                'bg-orange-50', 'text-orange-600', 'text-orange-900', 'text-orange-700', 'border-orange-200',
+            ]
+        };
+    </script>
+    <style>
+        /* Basic accessibility and icon setup */
+        body {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        /* Style for lucide icons */
+        [data-lucide] {
+            width: 24px;
+            height: 24px;
+            stroke-width: 2.5px;
+        }
+        .icon-lg {
+            width: 48px;
+            height: 48px;
+            stroke-width: 2px;
+        }
+        .icon-xl {
+            width: 64px;
+            height: 64px;
+            stroke-width: 1.5px;
+        }
+        /* Loading spinner */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans text-gray-900">
+
+    <div class="container mx-auto max-w-lg p-4 min-h-screen bg-white shadow-lg">
+        
+        <header class="flex items-center justify-between pb-4 border-b-2 border-gray-200">
+            <div>
+                <h1 class="text-2xl font-bold text-blue-800">Our Voice, Our Rights</h1>
+                <p class="text-sm text-gray-600">MGNREGA Program Report</p>
+            </div>
+            <i data-lucide="bar-chart-3" class="icon-lg text-blue-600"></i>
+        </header>
+
+        <main class="py-6">
+
+            <div id="location-section" class="mb-6 p-4 bg-yellow-100 border border-yellow-300 rounded-lg text-center">
+                <button id="detect-location-btn" class="w-full bg-yellow-500 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center gap-2 hover:bg-yellow-600 transition-colors">
+                    <i data-lucide="map-pin"></i>
+                    <span>Find My District</span>
+                </button>
+                <div id="location-status" class="mt-3 text-sm text-yellow-800 font-medium" style="display: none;"></div>
+            </div>
+
+            <div class="mb-6">
+                <label for="district-select" class="block text-lg font-medium text-gray-800 mb-2">
+                    Or, choose your district:
+                </label>
+                <select id="district-select" class="w-full p-4 text-lg border-2 border-gray-300 rounded-lg bg-gray-50 focus:border-blue-500 focus:ring-blue-500">
+                    <option value="">Select your district</option>
+                    </select>
+            </div>
+
+            <div id="data-display-area" class="space-y-4">
+                <div id="loader" class="flex justify-center py-8" style="display: none;">
+                    <div class="loader"></div>
+                </div>
+
+                <div id="initial-message" class="text-center text-gray-600 p-6 bg-gray-50 rounded-lg">
+                    <i data-lucide="info" class="icon-lg text-gray-500 mx-auto mb-3"></i>
+                    <p class="font-medium">Please select a district to see the report.</p>
+                </div>
+
+                <div id="district-name" class="text-3xl font-bold text-center text-gray-900"></div>
+                <div id="report-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // --- 1. MOCK DATABASE (26 Districts of Andhra Pradesh) ---
+        const mockDatabase = {
+            "districts": [
+                { "id": "anantapur", "name": "Anantapuramu", "data": { "totalFamiliesWorked": "1,85,200", "totalDaysWork": "78.5 Lakh", "totalSpending": "₹210 Cr", "avgDaysPerFamily": "42.4", "workCompleted": "25,100", "workInProgress": "8,200" } },
+                { "id": "chittoor", "name": "Chittoor", "data": { "totalFamiliesWorked": "1,52,600", "totalDaysWork": "65.2 Lakh", "totalSpending": "₹180 Cr", "avgDaysPerFamily": "42.7", "workCompleted": "22,300", "workInProgress": "6,100" } },
+                { "id": "guntur", "name": "Guntur", "data": { "totalFamiliesWorked": "2,10,100", "totalDaysWork": "90.1 Lakh", "totalSpending": "₹245 Cr", "avgDaysPerFamily": "42.9", "workCompleted": "28,900", "workInProgress": "9,500" } },
+                { "id": "srikakulam", "name": "Srikakulam", "data": { "totalFamiliesWorked": "1,20,500", "totalDaysWork": "50.5 Lakh", "totalSpending": "₹155 Cr", "avgDaysPerFamily": "41.9", "workCompleted": "18,900", "workInProgress": "5,400" } },
+                { "id": "parvathipuram", "name": "Parvathipuram Manyam", "data": { "totalFamiliesWorked": "98,700", "totalDaysWork": "45.1 Lakh", "totalSpending": "₹120 Cr", "avgDaysPerFamily": "45.7", "workCompleted": "12,100", "workInProgress": "3,200" } },
+                { "id": "vizianagaram", "name": "Vizianagaram", "data": { "totalFamiliesWorked": "1,15,400", "totalDaysWork": "52.8 Lakh", "totalSpending": "₹140 Cr", "avgDaysPerFamily": "45.7", "workCompleted": "16,500", "workInProgress": "4,100" } },
+                { "id": "visakhapatnam", "name": "Visakhapatnam", "data": { "totalFamiliesWorked": "85,200", "totalDaysWork": "38.9 Lakh", "totalSpending": "₹105 Cr", "avgDaysPerFamily": "45.6", "workCompleted": "11,200", "workInProgress": "3,500" } },
+                { "id": "alluri", "name": "Alluri Sitharama Raju", "data": { "totalFamiliesWorked": "70,100", "totalDaysWork": "35.8 Lakh", "totalSpending": "₹95 Cr", "avgDaysPerFamily": "51.1", "workCompleted": "9,800", "workInProgress": "2,800" } },
+                { "id": "anakapalli", "name": "Anakapalli", "data": { "totalFamiliesWorked": "1,05,300", "totalDaysWork": "48.2 Lakh", "totalSpending": "₹130 Cr", "avgDaysPerFamily": "45.8", "workCompleted": "15,300", "workInProgress": "4,000" } },
+                { "id": "kakinada", "name": "Kakinada", "data": { "totalFamiliesWorked": "1,30,900", "totalDaysWork": "55.1 Lakh", "totalSpending": "₹160 Cr", "avgDaysPerFamily": "42.1", "workCompleted": "20,500", "workInProgress": "5,800" } },
+                { "id": "eastgodavari", "name": "East Godavari", "data": { "totalFamiliesWorked": "1,45,100", "totalDaysWork": "60.5 Lakh", "totalSpending": "₹175 Cr", "avgDaysPerFamily": "41.7", "workCompleted": "21,100", "workInProgress": "6,300" } },
+                { "id": "konaseema", "name": "Dr. B. R. Ambedkar Konaseema", "data": { "totalFamiliesWorked": "1,12,800", "totalDaysWork": "49.1 Lakh", "totalSpending": "₹135 Cr", "avgDaysPerFamily": "43.5", "workCompleted": "17,500", "workInProgress": "5,000" } },
+                { "id": "eluru", "name": "Eluru", "data": { "totalFamiliesWorked": "1,60,400", "totalDaysWork": "68.2 Lakh", "totalSpending": "₹190 Cr", "avgDaysPerFamily": "42.5", "workCompleted": "23,900", "workInProgress": "7,100" } },
+                { "id": "westgodavari", "name": "West Godavari", "data": { "totalFamiliesWorked": "1,50,000", "totalDaysWork": "62.0 Lakh", "totalSpending": "₹185 Cr", "avgDaysPerFamily": "41.3", "workCompleted": "22,500", "workInProgress": "6,700" } },
+                { "id": "ntr", "name": "NTR District", "data": { "totalFamiliesWorked": "1,75,900", "totalDaysWork": "75.8 Lakh", "totalSpending": "₹205 Cr", "avgDaysPerFamily": "43.1", "workCompleted": "26,500", "workInProgress": "8,800" } },
+                { "id": "krishna", "name": "Krishna", "data": { "totalFamiliesWorked": "1,90,500", "totalDaysWork": "80.0 Lakh", "totalSpending": "₹220 Cr", "avgDaysPerFamily": "42.0", "workCompleted": "27,900", "workInProgress": "9,100" } },
+                { "id": "palnadu", "name": "Palnadu", "data": { "totalFamiliesWorked": "2,05,000", "totalDaysWork": "88.0 Lakh", "totalSpending": "₹235 Cr", "avgDaysPerFamily": "42.9", "workCompleted": "28,500", "workInProgress": "9,300" } },
+                { "id": "bapatla", "name": "Bapatla", "data": { "totalFamiliesWorked": "1,65,700", "totalDaysWork": "71.5 Lakh", "totalSpending": "₹195 Cr", "avgDaysPerFamily": "43.1", "workCompleted": "24,500", "workInProgress": "7,900" } },
+                { "id": "prakasam", "name": "Prakasam", "data": { "totalFamiliesWorked": "1,70,800", "totalDaysWork": "73.2 Lakh", "totalSpending": "₹200 Cr", "avgDaysPerFamily": "42.8", "workCompleted": "25,500", "workInProgress": "8,500" } },
+                { "id": "nellore", "name": "Sri Potti Sriramulu Nellore", "data": { "totalFamiliesWorked": "1,95,300", "totalDaysWork": "82.5 Lakh", "totalSpending": "₹225 Cr", "avgDaysPerFamily": "42.2", "workCompleted": "29,100", "workInProgress": "9,800" } },
+                { "id": "kurnool", "name": "Kurnool", "data": { "totalFamiliesWorked": "2,20,100", "totalDaysWork": "95.0 Lakh", "totalSpending": "₹250 Cr", "avgDaysPerFamily": "43.2", "workCompleted": "30,500", "workInProgress": "10,200" } },
+                { "id": "nandyal", "name": "Nandyal", "data": { "totalFamiliesWorked": "1,78,400", "totalDaysWork": "77.1 Lakh", "totalSpending": "₹215 Cr", "avgDaysPerFamily": "43.2", "workCompleted": "26,100", "workInProgress": "8,700" } },
+                { "id": "srisathyasai", "name": "Sri Sathya Sai", "data": { "totalFamiliesWorked": "1,40,900", "totalDaysWork": "60.5 Lakh", "totalSpending": "₹170 Cr", "avgDaysPerFamily": "43.0", "workCompleted": "20,100", "workInProgress": "6,500" } },
+                { "id": "ysrkadapa", "name": "YSR Kadapa", "data": { "totalFamiliesWorked": "1,68,200", "totalDaysWork": "72.4 Lakh", "totalSpending": "₹198 Cr", "avgDaysPerFamily": "43.0", "workCompleted": "24,800", "workInProgress": "8,100" } },
+                { "id": "annamayya", "name": "Annamayya", "data": { "totalFamiliesWorked": "1,35,000", "totalDaysWork": "58.0 Lakh", "totalSpending": "₹165 Cr", "avgDaysPerFamily": "43.0", "workCompleted": "19,500", "workInProgress": "6,000" } },
+                { "id": "tirupati", "name": "Tirupati", "data": { "totalFamiliesWorked": "1,55,100", "totalDaysWork": "66.5 Lakh", "totalSpending": "₹182 Cr", "avgDaysPerFamily": "42.9", "workCompleted": "23,000", "workInProgress": "6,900" } }
+            ]
+        };
+
+        // --- 2. DOM ELEMENTS ---
+        const districtSelect = document.getElementById('district-select');
+        const initialMessage = document.getElementById('initial-message');
+        const reportCardsContainer = document.getElementById('report-cards');
+        const districtNameDisplay = document.getElementById('district-name');
+        const loader = document.getElementById('loader');
+        const detectLocationBtn = document.getElementById('detect-location-btn');
+        const locationStatus = document.getElementById('location-status');
+
+        // --- 3. CORE FUNCTIONS ---
+
+        /**
+         * Populates the district selector dropdown.
+         */
+        function populateDistrictSelector() {
+            mockDatabase.districts.sort((a, b) => a.name.localeCompare(b.name)).forEach(district => {
+                const option = document.createElement('option');
+                option.value = district.id;
+                option.textContent = district.name;
+                districtSelect.appendChild(option);
+            });
+        }
+
+        /**
+         * Fetches data for a given district ID.
+         */
+        async function fetchDistrictData(districtId) {
+            // Show loader and hide old data
+            loader.style.display = 'flex';
+            reportCardsContainer.innerHTML = '';
+            districtNameDisplay.textContent = '';
+            initialMessage.style.display = 'none';
+
+            // Simulate a network delay (like fetching from your database)
+            await new Promise(resolve => setTimeout(resolve, 1000));
+
+            // Find the district in our mock database
+            const district = mockDatabase.districts.find(d => d.id === districtId);
+
+            // Hide loader
+            loader.style.display = 'none';
+
+            if (district) {
+                renderDistrictData(district);
+            } else {
+                initialMessage.style.display = 'block';
+                initialMessage.innerHTML = '<i data-lucide="alert-triangle" class="icon-lg text-red-500 mx-auto mb-3"></i><p class="font-medium">Could not find data for this district.</p>';
+                lucide.createIcons(); // Re-initialize icon for the error message
+            }
+        }
+
+        /**
+         * Renders the fetched data into simple cards.
+         */
+        function renderDistrictData(district) {
+            districtNameDisplay.textContent = district.name;
+            reportCardsContainer.innerHTML = ''; // Clear previous cards
+
+            const data = district.data;
+
+            // Card data: [IconName, Value, Label, ColorTheme]
+            const cardData = [
+                ['users', data.totalFamiliesWorked, 'Families Worked', 'blue'],
+                ['briefcase', data.totalDaysWork, 'Total Days of Work', 'green'],
+                ['banknote', data.totalSpending, 'Total Money Spent', 'indigo'],
+                ['gauge', data.avgDaysPerFamily, 'Avg. Days per Family', 'purple'],
+                ['check-circle', data.workCompleted, 'Works Completed', 'emerald'],
+                ['clock', data.workInProgress, 'Works in Progress', 'orange']
+            ];
+
+            cardData.forEach(([icon, value, label, color]) => {
+                const card = createDataCard(icon, value, label, color);
+                reportCardsContainer.appendChild(card);
+            });
+            
+            // Re-initialize icons after adding them to the DOM
+            lucide.createIcons();
+        }
+
+        /**
+         * Helper function to create a single data card element.
+         */
+        function createDataCard(icon, value, label, color) {
+            const card = document.createElement('div');
+            // Dynamically constructing classes like bg-${color}-50 is a common issue with Tailwind JIT
+            // FIX: The color classes are now included in the 'safelist' configuration (above)
+            card.className = bg-${color}-50 p-4 sm:p-5 rounded-lg shadow border border-${color}-200;
+            card.innerHTML = `
+                <div class="flex items-center gap-3 sm:gap-4">
+                    <i data-lucide="${icon}" class="icon-lg text-${color}-600 flex-shrink-0"></i>
+                    <div>
+                        <div class="text-2xl sm:text-3xl font-bold text-${color}-900">${value}</div>
+                        <div class="text-sm font-medium text-${color}-700">${label}</div>
+                    </div>
+                </div>
+            `;
+            return card;
+        }
+
+        /**
+         * BONUS: Tries to get the user's location.
+         */
+        function detectLocation() {
+            if ('geolocation' in navigator) {
+                // FIX: Ensure 'locationStatus' is visible before attempting geolocation
+                locationStatus.textContent = 'Finding your location...';
+                locationStatus.style.display = 'block';
+                detectLocationBtn.disabled = true;
+
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        // Success - Simulating Reverse Geocoding to select 'Kakinada'
+                        const matchedDistrictId = 'kakinada'; 
+                        
+                        locationStatus.textContent = Location found! Loading ${mockDatabase.districts.find(d => d.id === matchedDistrictId).name}...;
+                        
+                        setTimeout(() => {
+                             districtSelect.value = matchedDistrictId;
+                             fetchDistrictData(matchedDistrictId);
+                             detectLocationBtn.disabled = false;
+                        }, 1500);
+                    },
+                    (error) => {
+                        // Error
+                        let errorMessage = 'Could not get location. Please select manually.';
+                        if (error.code === error.PERMISSION_DENIED) {
+                            errorMessage = 'Location access denied. Please enable it in your browser settings.';
+                        }
+                        locationStatus.textContent = errorMessage;
+                        detectLocationBtn.disabled = false;
+                        // FIX: Add a timeout to hide the error message after a few seconds for better UX
+                        setTimeout(() => { locationStatus.style.display = 'none'; }, 5000); 
+                    },
+                    { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 }
+                );
+            } else {
+                locationStatus.textContent = 'Location is not supported by your browser.';
+                locationStatus.style.display = 'block';
+            }
+        }
+
+
+        // --- 4. EVENT LISTENERS ---
+
+        // When the page loads, populate the dropdown
+        document.addEventListener('DOMContentLoaded', () => {
+            populateDistrictSelector();
+            // Initialize any icons present on load
+            lucide.createIcons();
+        });
+
+        // When the user changes the district
+        districtSelect.addEventListener('change', (e) => {
+            const selectedDistrictId = e.target.value;
+            if (selectedDistrictId) {
+                fetchDistrictData(selectedDistrictId);
+            } else {
+                // Reset to initial state if they select "Select..."
+                reportCardsContainer.innerHTML = '';
+                districtNameDisplay.textContent = '';
+                initialMessage.style.display = 'block';
+                // Re-initialize initial message icon
+                initialMessage.innerHTML = '<i data-lucide="info" class="icon-lg text-gray-500 mx-auto mb-3"></i><p class="font-medium">Please select a district to see the report.</p>';
+                lucide.createIcons();
+            }
+        });
+
+        // When the user clicks the "Detect Location" button
+        detectLocationBtn.addEventListener('click', detectLocation);
+
+    </script>
+</body>
+</html>
